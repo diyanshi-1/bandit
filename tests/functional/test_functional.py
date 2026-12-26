@@ -181,6 +181,13 @@ class FunctionalTests(testtools.TestCase):
         }
         self.check_example("hardcoded-tmp.py", expect)
 
+    def test_async_function_defs(self):
+        expect = {
+            "SEVERITY": {"UNDEFINED": 0, "LOW": 2, "MEDIUM": 2, "HIGH": 0},
+            "CONFIDENCE": {"UNDEFINED": 0, "LOW": 0, "MEDIUM": 4, "HIGH": 0},
+        }
+        self.check_example("async-function-defs.py", expect)
+
     def test_imports_aliases(self):
         """Test the `import X as Y` syntax."""
         expect = {
