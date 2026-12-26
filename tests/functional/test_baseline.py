@@ -339,3 +339,45 @@ class BaselineFunctionalTests(testtools.TestCase):
         self.assertIn(candidate_example_five, return_value)
         # candidate #6
         self.assertIn(candidate_example_six, return_value)
+
+    def test_extra_occurrences_include_nosec(self):
+        """Test extra occurrences of baseline issues are reported
+
+        With --ignore-nosec, the baseline file has two shell issues but
+        only one yaml and one xml issue, while the scanned file has two
+        of each. The extra yaml and xml occurrences must be reported as
+        candidates instead of being absorbed by the single baseline
+        entry for each, and the shell issues, whose count is unchanged,
+        must not be reported.
+        """
+        self.baseline_commands.append("--ignore-nosec")
+        baseline_report_files = {
+            "new_candidates-all.py": "new_candidates-some.py"
+        }
+        target_directory, baseline_code = self._create_baseline(
+            baseline_report_files
+        )
+        # assert the initial baseline found results
+        self.assertEqual(1, baseline_code)
+        baseline_report = os.path.join(
+            target_directory, self.baseline_report_file
+        )
+        return_value, return_code = self._run_bandit_baseline(
+            target_directory, baseline_report
+        )
+        # assert the extra occurrences were reported as candidates
+        self.assertEqual(1, return_code)
+        self.assertIn(new_candidates_all_total_lines, return_value)
+        self.assertIn(new_candidates_no_nosec_lines, return_value)
+        self.assertIn(baseline_no_skipped_files, return_value)
+        self.assertNotIn(baseline_no_issues_found, return_value)
+        self.assertIn(xml_sax_issue_id, return_value)
+        self.assertIn(yaml_load_issue_id, return_value)
+        # the shell issue count did not change, so it stays suppressed
+        self.assertNotIn(shell_issue_id, return_value)
+        # candidate #3 and #4: both yaml occurrences are candidates
+        self.assertIn(candidate_example_three, return_value)
+        self.assertIn(candidate_example_four, return_value)
+        # candidate #5 and #6: both xml occurrences are candidates
+        self.assertIn(candidate_example_five, return_value)
+        self.assertIn(candidate_example_six, return_value)

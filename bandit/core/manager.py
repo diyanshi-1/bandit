@@ -428,14 +428,27 @@ def _matches_glob_list(filename, glob_list):
 def _compare_baseline_results(baseline, results):
     """Compare a baseline list of issues to list of results
 
-    This function compares a baseline set of issues to a current set of issues
-    to find results that weren't present in the baseline.
+    This function compares a baseline list of issues to a current list of
+    issues to find results that weren't present in the baseline. Matching
+    is one-for-one: each baseline issue can account for at most one result,
+    so extra occurrences of an issue already in the baseline are still
+    reported as unmatched. Issue equality ignores line numbers, so an
+    issue that only moved within its file still matches its baseline entry.
 
     :param baseline: Baseline list of issues
     :param results: Current list of issues
     :return: List of unmatched issues
     """
-    return [a for a in results if a not in baseline]
+    matched = [False] * len(baseline)
+    unmatched = []
+    for result in results:
+        for index, baseline_issue in enumerate(baseline):
+            if not matched[index] and result == baseline_issue:
+                matched[index] = True
+                break
+        else:
+            unmatched.append(result)
+    return unmatched
 
 
 def _find_candidate_matches(unmatched_issues, results_list):

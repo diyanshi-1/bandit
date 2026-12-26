@@ -361,6 +361,83 @@ class ManagerTests(testtools.TestCase):
             ),
         )
 
+        # an issue that only moved lines still matches the baseline
+        moved_issue = self._get_issue_instance()
+        moved_issue.fname = "file1.py"
+        moved_issue.lineno = 99
+        self.assertEqual(
+            [],
+            manager._compare_baseline_results([issue_a], [moved_issue]),
+        )
+
+        # one baseline entry cannot absorb extra identical results:
+        # the second occurrence is unmatched, even on a different line
+        duplicate_issue = self._get_issue_instance()
+        duplicate_issue.fname = "file1.py"
+        duplicate_issue.lineno = 10
+        unmatched = manager._compare_baseline_results(
+            [issue_a], [moved_issue, duplicate_issue]
+        )
+        self.assertEqual(1, len(unmatched))
+        self.assertIs(duplicate_issue, unmatched[0])
+
+        # two baseline entries absorb two occurrences, not three
+        second_baseline_issue = self._get_issue_instance()
+        second_baseline_issue.fname = "file1.py"
+        second_baseline_issue.lineno = 20
+        third_issue = self._get_issue_instance()
+        third_issue.fname = "file1.py"
+        third_issue.lineno = 25
+        unmatched = manager._compare_baseline_results(
+            [issue_a, second_baseline_issue],
+            [moved_issue, duplicate_issue, third_issue],
+        )
+        self.assertEqual(1, len(unmatched))
+        self.assertIs(third_issue, unmatched[0])
+
+        # counts are per signature, not just totals: moving one of two
+        # file1 occurrences to file2 leaves one unmatched file2 result,
+        # even though the overall number of results is unchanged
+        file1_duplicate = self._get_issue_instance()
+        file1_duplicate.fname = "file1.py"
+        file1_duplicate.lineno = 30
+        file2_duplicate = self._get_issue_instance()
+        file2_duplicate.fname = "file2.py"
+        file2_duplicate.lineno = 40
+        unmatched = manager._compare_baseline_results(
+            [issue_a, file1_duplicate, issue_b],
+            [issue_a, issue_b, file2_duplicate],
+        )
+        self.assertEqual(1, len(unmatched))
+        self.assertIs(file2_duplicate, unmatched[0])
+
+        # severity is part of the signature: a second HIGH result is
+        # unmatched even though an unused MEDIUM baseline entry keeps
+        # the total count unchanged
+        high_duplicate = self._get_issue_instance(sev=constants.HIGH)
+        high_duplicate.fname = "file1.py"
+        high_duplicate.lineno = 50
+        unmatched = manager._compare_baseline_results(
+            [issue_a, issue_c], [issue_c, high_duplicate]
+        )
+        self.assertEqual(1, len(unmatched))
+        self.assertIs(high_duplicate, unmatched[0])
+
+        # confidence is part of the signature too: a second LOW
+        # confidence result is unmatched even though an unused MEDIUM
+        # confidence baseline entry keeps the total count unchanged
+        low_confidence_issue = self._get_issue_instance(conf=constants.LOW)
+        low_confidence_issue.fname = "file1.py"
+        low_confidence_duplicate = self._get_issue_instance(conf=constants.LOW)
+        low_confidence_duplicate.fname = "file1.py"
+        low_confidence_duplicate.lineno = 60
+        unmatched = manager._compare_baseline_results(
+            [issue_a, low_confidence_issue],
+            [low_confidence_issue, low_confidence_duplicate],
+        )
+        self.assertEqual(1, len(unmatched))
+        self.assertIs(low_confidence_duplicate, unmatched[0])
+
     def test_find_candidate_matches(self):
         issue_a = self._get_issue_instance()
         issue_b = self._get_issue_instance()
