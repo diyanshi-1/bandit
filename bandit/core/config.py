@@ -52,12 +52,15 @@ class BanditConfig:
 
                 try:
                     with f:
-                        self._config = (
-                            tomllib.load(f).get("tool", {}).get("bandit", {})
-                        )
+                        tool = tomllib.load(f).get("tool", {})
                 except tomllib.TOMLDecodeError as err:
                     LOG.error(err)
                     raise utils.ConfigError("Error parsing file.", config_file)
+
+                # [tool] must be a table to hold the bandit config
+                if not isinstance(tool, dict):
+                    raise utils.ConfigError("Error parsing file.", config_file)
+                self._config = tool.get("bandit", {})
             else:
                 try:
                     with f:
@@ -66,11 +69,11 @@ class BanditConfig:
                     LOG.error(err)
                     raise utils.ConfigError("Error parsing file.", config_file)
 
-            self.validate(config_file)
-
             # valid config must be a dict
             if not isinstance(self._config, dict):
                 raise utils.ConfigError("Error parsing file.", config_file)
+
+            self.validate(config_file)
 
             self.convert_legacy_config()
 
@@ -251,7 +254,14 @@ class BanditConfig:
 
         if "profiles" in self._config:
             legacy = True
-            for profile in self._config["profiles"].values():
+            profiles = self._config["profiles"]
+            # profiles and each named profile must be mappings,
+            # e.g. a blank "profiles:" or "ci:" value is invalid
+            if not isinstance(profiles, dict) or not all(
+                isinstance(profile, dict) for profile in profiles.values()
+            ):
+                raise utils.ConfigError("Error parsing file.", path)
+            for profile in profiles.values():
                 inc = profile.get("include") or set()
                 exc = profile.get("exclude") or set()
 

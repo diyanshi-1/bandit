@@ -69,6 +69,66 @@ class TestInit(testtools.TestCase):
             utils.ConfigError, f.name, config.BanditConfig, f.name
         )
 
+    def test_yaml_non_mapping_root(self):
+        # A config whose root is not a mapping is rejected with
+        # ConfigError rather than crashing during validation.
+        for contents in [
+            "",
+            "null\n",
+            "true\n",
+            "42\n",
+            "profiles\n",
+            "- profiles\n",
+        ]:
+            with self.subTest(contents=contents):
+                f = self.useFixture(TempFile(contents))
+                self.assertRaisesRegex(
+                    utils.ConfigError,
+                    "Error parsing file.",
+                    config.BanditConfig,
+                    f.name,
+                )
+
+    def test_yaml_empty_mapping(self):
+        # An empty mapping is a valid config.
+        f = self.useFixture(TempFile("{}\n"))
+        b_config = config.BanditConfig(f.name)
+        self.assertEqual({}, b_config.config)
+
+    def test_non_mapping_profiles(self):
+        # "profiles" and each named profile must be mappings; a
+        # blank or scalar value is rejected with ConfigError rather
+        # than crashing during validation.
+        cases = [
+            ("profiles:\n", ".yaml"),
+            ("profiles: ci\n", ".yaml"),
+            ("profiles: [ci]\n", ".yaml"),
+            ("profiles:\n  ci:\n", ".yaml"),
+            ("profiles:\n  ci: false\n", ".yaml"),
+            ("profiles:\n  ci: [B101]\n", ".yaml"),
+            ("[tool.bandit]\nprofiles = 1\n", ".toml"),
+            ("[tool.bandit.profiles]\nci = false\n", ".toml"),
+            ("tool = 1\n", ".toml"),
+            ("[tool]\nbandit = 1\n", ".toml"),
+        ]
+        for contents, suffix in cases:
+            with self.subTest(contents=contents):
+                f = self.useFixture(TempFile(contents, suffix=suffix))
+                self.assertRaisesRegex(
+                    utils.ConfigError,
+                    "Error parsing file.",
+                    config.BanditConfig,
+                    f.name,
+                )
+
+    def test_yaml_empty_profile(self):
+        # An empty mapping profile is valid.
+        f = self.useFixture(TempFile("profiles:\n  ci: {}\n"))
+        b_config = config.BanditConfig(f.name)
+        profile = b_config.get_option("profiles")["ci"]
+        self.assertEqual(set(), profile["include"])
+        self.assertEqual(set(), profile["exclude"])
+
 
 class TestGetOption(testtools.TestCase):
     def setUp(self):
