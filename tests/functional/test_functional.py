@@ -229,6 +229,19 @@ class FunctionalTests(testtools.TestCase):
         }
         self.check_example("imports.py", expect)
 
+    def test_imports_multiple(self):
+        """Test several dangerous imports in one statement.
+
+        Both import orders must report B403 and B404, and a
+        ``# nosec B404`` comment must suppress only the B404
+        issue on that line, leaving B403 reported.
+        """
+        expect = {
+            "SEVERITY": {"UNDEFINED": 0, "LOW": 5, "MEDIUM": 0, "HIGH": 0},
+            "CONFIDENCE": {"UNDEFINED": 0, "LOW": 0, "MEDIUM": 0, "HIGH": 5},
+        }
+        self.check_example("imports-multiple.py", expect)
+
     def test_imports_using_importlib(self):
         """Test for dangerous imports using importlib."""
         expect = {

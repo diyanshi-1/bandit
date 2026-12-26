@@ -65,8 +65,31 @@ def blacklist(context, config):
             if context.node.module is not None:
                 prefix = context.node.module + "."
 
-        for check in blacklists[node_type]:
-            for name in context.node.names:
-                for qn in check["qualnames"]:
-                    if (prefix + name.name).startswith(qn):
-                        return report_issue(check, name.name)
+        # A single import statement may name several blacklisted
+        # modules (e.g. "import subprocess, pickle"), so collect an
+        # issue for every matching name instead of returning on the
+        # first match. Names are visited in source order. Each
+        # blacklisted qualname is reported at most once per
+        # statement, so importing several attributes of one module
+        # (e.g. "from pickle import loads, dumps"), a module and
+        # its submodule, or the same module twice does not produce
+        # duplicate issues for what is a single module import.
+        issues = []
+        reported = set()
+        for name in context.node.names:
+            for check in blacklists[node_type]:
+                matches = [
+                    qn
+                    for qn in check["qualnames"]
+                    if (prefix + name.name).startswith(qn)
+                ]
+                if not matches:
+                    continue
+                # The longest match is the most specific
+                # blacklisted module this name imports.
+                key = (check.get("id", "LEGACY"), max(matches, key=len))
+                if key in reported:
+                    continue
+                reported.add(key)
+                issues.append(report_issue(check, name.name))
+        return issues or None
